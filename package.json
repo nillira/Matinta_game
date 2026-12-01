@@ -1,0 +1,40 @@
+{
+  "name": "matinta-assobio-da-vila",
+  "version": "1.3.1",
+  "description": "MATINTA: O ASSOBIO DA VILA — jogo multiplayer de dedução social no folclore amazônico.",
+  "author": "Nilton Lira Ramos",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n SERVIDOR,CLIENTE -c red,cyan \"node --watch server/index.js\" \"vite --config vite.config.js\"",
+    "dev:server": "node --watch server/index.js",
+    "dev:client": "vite --config vite.config.js",
+    "build": "vite build --config vite.config.js",
+    "start": "node server/index.js",
+    "test:bots": "node tests/bots.test.js",
+    "test:solo": "node tests/solo.test.js",
+    "test:ui": "node tests/browser/ui-estabilidade.mjs",
+    "test:lobby": "node tests/browser/lobby-estabilidade.mjs",
+    "test:solo-browser": "node tests/browser/solo-partida.mjs",
+    "test:minijogos": "node tests/browser/minijogos.mjs",
+    "test:externo": "node tests/browser/servidor-externo.mjs",
+    "test:sem-servidor": "node tests/browser/sem-servidor.mjs"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "phaser": "3.90.0",
+    "socket.io": "^4.8.1"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "socket.io-client": "^4.8.1",
+    "vite": "^5.4.11"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nillira/Matinta_game.git"
+  }
+}

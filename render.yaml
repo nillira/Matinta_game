@@ -1,0 +1,19 @@
+# Servidor do jogo (Node + Socket.IO) no Render — "Blueprint".
+# O site (cliente) fica na Vercel; este serviço guarda as salas e a partida em andamento.
+# Ele também compila o site, então o endereço do Render sozinho já abre o jogo completo (plano B).
+# Passo a passo no README ("Publicar na internet").
+services:
+  - type: web
+    name: matinta-servidor
+    runtime: node
+    plan: free
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      # Endereço do site na Vercel (pode listar vários, separados por vírgula; "*" serve de curinga).
+      # Ex.: https://matinta-game.vercel.app,https://*.vercel.app
+      - key: CORS_ORIGIN
+        sync: false
