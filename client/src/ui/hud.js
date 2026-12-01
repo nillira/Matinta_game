@@ -1,6 +1,7 @@
 import { h, clear, fmtTime, imgIcon, $ } from './dom.js';
 import { toast, slider, openModal, confirmModal } from './widgets.js';
 import { openCredits } from './menus.js';
+import { touch } from './touch.js';
 import { audio } from '../audio/AudioManager.js';
 import { ICONS } from '../art/props.js';
 import { drawCharacterTo } from '../art/characters.js';
@@ -57,7 +58,7 @@ export class Hud {
     this.mm = h('canvas', { class: 'minimap', width: 220, height: 150, title: this.isMatinta ? 'Clique para escolher casa (2) ou rastro enganoso (4)' : 'Mapa da vila' });
     this.mmBg = document.createElement('canvas'); this.mmBg.width = 220; this.mmBg.height = 150;
     if (groundCanvas) { const g = this.mmBg.getContext('2d'); g.drawImage(groundCanvas, 0, 0, 220, 150); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, 0, 220, 150); }
-    this.mm.addEventListener('mousedown', (e) => {
+    this.mm.addEventListener('pointerdown', (e) => {
       const r = this.mm.getBoundingClientRect();
       const wx = ((e.clientX - r.left) / r.width) * WORLD.w, wy = ((e.clientY - r.top) / r.height) * WORLD.h;
       this.ctrl.minimapClick?.(wx, wy);
@@ -76,7 +77,7 @@ export class Hud {
 
     // chat
     this.chatLog = h('div', { class: 'chat-log' });
-    this.chatIn = h('input', { class: 'chat-in text-in', type: 'text', maxlength: 140, placeholder: 'Mensagem… (Enter envia, Esc cancela)', onkeydown: (e) => {
+    this.chatIn = h('input', { class: 'chat-in text-in', type: 'text', maxlength: 140, placeholder: touch.available ? 'Mensagem…' : 'Mensagem… (Enter envia, Esc cancela)', onblur: () => { if (touch.available && this.typing) setTimeout(() => this.closeChat(), 60); }, onkeydown: (e) => {
       e.stopPropagation();
       if (e.key === 'Enter') { const v = this.chatIn.value.trim(); if (v) this.ctrl.chat?.(v); this.closeChat(); }
       else if (e.key === 'Escape') this.closeChat();

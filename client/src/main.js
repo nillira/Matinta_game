@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import './style.css';
 import { net, SEM_SERVIDOR_MSG } from './network/socket.js';
+import { touch } from './ui/touch.js';
 import { profile, saveProfile } from './state.js';
 import { audio } from './audio/AudioManager.js';
 import { h, $ } from './ui/dom.js';
@@ -229,6 +230,7 @@ window.addEventListener('pointerdown', firstGesture);
 window.addEventListener('keydown', firstGesture);
 
 app.runMinigame = runMinigame;
+app.touch = touch;
 window.__app = app; // útil para depuração e testes automatizados
 
 // F9: painel de diagnóstico (tamanho da tela, zoom, janelas abertas) — útil para relatar problemas de layout.
@@ -240,7 +242,7 @@ window.addEventListener('keydown', (e) => {
   const vv = window.visualViewport;
   const modals = [...document.querySelectorAll('.modal')].map((m) => { const r = m.getBoundingClientRect(); return `janela .${[...m.classList].filter((c) => c !== 'modal' && c !== 'enter').join('.') || 'modal'}: ${Math.round(r.width)}×${Math.round(r.height)} (conteúdo ${m.scrollHeight})`; });
   const lines = [
-    `Jogo v${typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.3.1'}`,
+    `Jogo v${typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.4.0'}`,
     `Tela (CSS px): ${window.innerWidth}×${window.innerHeight} · DPR ${window.devicePixelRatio}${vv ? ` · zoom da página ${vv.scale.toFixed(2)}` : ''}`,
     `Fator das janelas: ${getComputedStyle(document.documentElement).getPropertyValue('--uk').trim() || '1'} · movimento reduzido: ${matchMedia('(prefers-reduced-motion: reduce)').matches ? 'sim' : 'não'}`,
     ...(modals.length ? modals : ['nenhuma janela aberta']),

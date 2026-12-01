@@ -12,6 +12,7 @@ import { MeetingUI } from '../ui/meeting.js';
 import { InteriorUI, showRoleReveal, showResult } from '../ui/screens.js';
 import { runMinigame } from '../ui/minigames.js';
 import { toast, uiBlocked } from '../ui/widgets.js';
+import { touch, fakeKey } from '../ui/touch.js';
 import { audio } from '../audio/AudioManager.js';
 import { profile } from '../state.js';
 
@@ -123,6 +124,14 @@ export class GameScene extends Phaser.Scene {
     window.addEventListener('blur', () => this.keys.clear());
     this.input.on('pointerdown', (p) => this.onPointer(p));
     this.input.mouse?.disableContextMenu();
+    // controles de toque (só aparecem em telas de toque ou se ligados em Configurações): apertam as mesmas teclas
+    this.tcAdapter = {
+      down: (c) => this.onKeyDown(fakeKey(c)),
+      up: (c) => this.onKeyUp(fakeKey(c)),
+      menu: () => { this.onKeyDown(fakeKey('Escape')); this.onKeyUp(fakeKey('Escape')); },
+      cancel: () => this.setTargeting(null)
+    };
+    touch.attach(this.tcAdapter);
 
     // rede
     const on = (ev, fn) => this.unsubs.push(net.on(ev, fn));
@@ -160,6 +169,7 @@ export class GameScene extends Phaser.Scene {
     this.unsubs.forEach((u) => u());
     window.removeEventListener('keydown', this.kd);
     window.removeEventListener('keyup', this.ku);
+    touch.detach(this.tcAdapter);
     this.mg?.cancel();
     this.hud?.destroy();
     this.meetingUI?.close();
@@ -210,8 +220,9 @@ export class GameScene extends Phaser.Scene {
   readInput() {
     if (this.blocked() || !this.ready) return { mx: 0, my: 0, sprint: false };
     const k = this.keys;
-    const mx = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
-    const my = (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0) - (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0);
+    let mx = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
+    let my = (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0) - (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0);
+    if (!mx && !my) { const t = touch.move(); mx = t.mx; my = t.my; } // joystick (analógico); o teclado tem prioridade
     return { mx, my, sprint: k.has('ShiftLeft') || k.has('ShiftRight') };
   }
 
@@ -229,7 +240,7 @@ export class GameScene extends Phaser.Scene {
     if (this.targeting === 'house') {
       let best = null, bd = 160;
       for (const h of HOUSES) { const d = Math.hypot(h.x + h.w / 2 - x, h.y + h.h / 2 - y); if (d < bd) { bd = d; best = h; } }
-      if (!best) { toast('Clique sobre uma casa.', 'warn'); return; }
+      if (!best) { toast(touch.shown ? 'Toque sobre uma casa.' : 'Clique sobre uma casa.', 'warn'); return; }
       this.act({ type: 'target', house: best.id }, () => { toast(`Alvo: ${best.name}. Vá até a porta e use E.`, 'info'); audio.alert(); });
     } else if (this.targeting === 'decoy') {
       this.act({ type: 'decoy', x: Math.round(x), y: Math.round(y) }, () => { audio.noiseAt(0); toast('Rastro falso criado.', 'good'); this.pings.push({ x, y, t: 0, mine: true }); });
@@ -239,8 +250,9 @@ export class GameScene extends Phaser.Scene {
 
   setTargeting(mode) {
     this.targeting = mode;
-    if (mode === 'house') this.hud.banner('ESCOLHA UMA CASA', 'Clique na casa (ou no minimapa) que quer investigar. ESC cancela.', 'warn');
-    if (mode === 'decoy') this.hud.banner('RASTRO ENGANOSO', 'Clique no ponto do mapa onde criar o ruído e as pistas falsas.', 'warn');
+    const tq = touch.shown;
+    if (mode === 'house') this.hud.banner('ESCOLHA UMA CASA', tq ? 'Toque na casa (ou no minimapa) que quer investigar. ✖ cancela.' : 'Clique na casa (ou no minimapa) que quer investigar. ESC cancela.', 'warn');
+    if (mode === 'decoy') this.hud.banner('RASTRO ENGANOSO', tq ? 'Toque no ponto do mapa onde criar o ruído e as pistas falsas.' : 'Clique no ponto do mapa onde criar o ruído e as pistas falsas.', 'warn');
     this.input.setDefaultCursor(mode ? 'crosshair' : 'default');
   }
 
@@ -262,7 +274,7 @@ export class GameScene extends Phaser.Scene {
 
   drink() { this.act({ type: 'drink' }, () => { audio.pickup(); this.floatText(this.me.x, this.me.y - 50, 'Energia!', '#ffdd88'); }); }
 
-  useSlot(i) { const t = this.snap?.you.inv[i]; if (t === ITEM.CAFE) this.drink(); else if (t === ITEM.FUMO) toast('Use R na porta de uma casa para oferecer o fumo.', 'info'); }
+  useSlot(i) { const t = this.snap?.you.inv[i]; if (t === ITEM.CAFE) this.drink(); else if (t === ITEM.FUMO) { if (this.nearHouse()) this.offer(ITEM.FUMO); else toast(touch.shown ? 'Fique na porta de uma casa e toque no botão FUMO.' : 'Use R na porta de uma casa para oferecer o fumo.', 'info'); } }
 
   useAbility(id) {
     if (!this.isM || this.ghost || this.blocked()) return;
@@ -772,9 +784,16 @@ export class GameScene extends Phaser.Scene {
       this.acts = this.computeActs();
       let lines = this.acts.map((a) => ({ key: a.key === 'E' && a.hold ? 'E' : a.key, text: a.text, cls: a.cls, onClick: () => (a.hold ? (this.hold = { id: a.id, start: performance.now(), dur: a.hold, run: a.run }) : a.run()) }));
       if (this.ghost) lines = [{ key: '👻', text: 'Você é um espectador. Veja tudo — mas não pode agir.' }];
-      if (this.targeting) lines = [{ key: '🖱', text: this.targeting === 'house' ? 'Clique numa casa para escolher o alvo (ESC cancela)' : 'Clique no mapa para criar o rastro falso (ESC cancela)' }];
+      if (this.targeting) {
+        const tq = touch.shown;
+        lines = [{ key: tq ? '👆' : '🖱', text: this.targeting === 'house' ? (tq ? 'Toque numa casa para escolher o alvo' : 'Clique numa casa para escolher o alvo (ESC cancela)') : (tq ? 'Toque no mapa para criar o rastro falso' : 'Clique no mapa para criar o rastro falso (ESC cancela)'), onClick: () => this.setTargeting(null) }];
+      }
       if (this.phase === 'intro') lines = [];
       this.hud.setPrompt(lines);
+      // controles de toque: destaca "AGIR" quando há o que fazer e mostra R/C/G só quando servem
+      const inv = this.snap?.you?.inv || [];
+      const door = !this.ghost && this.me ? this.nearHouse() : null;
+      touch.update({ e: this.acts.some((a) => a.key === 'E'), g: this.acts.some((a) => a.key === 'G'), fumo: !!door && inv.includes(ITEM.FUMO), cafe: !!door && inv.includes(ITEM.CAFE), targeting: !!this.targeting, ghost: !!this.ghost });
     }
   }
 

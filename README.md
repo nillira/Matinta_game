@@ -14,6 +14,14 @@ Tecnologias: Node.js · Express · Socket.IO · Phaser 3 · Vite. Todos os gráf
 
 ---
 
+## Novidades da versão 1.4.0
+
+- **Controles de toque para jogar no celular e no tablet.** Um **joystick** aparece onde você encosta o dedo (lado esquerdo da tela) e, à direita, ficam os botões de ação: **AGIR** (E, segure para tarefas longas), **CORRER**, **LANTERNA**, **DIÁRIO**, **CHAT** e, quando fazem sentido, **FUMO** e **CAFÉ** (oferenda na porta) e **✖** para cancelar a mira das habilidades da Matinta. Dá para andar e agir ao mesmo tempo (multitoque).
+- **Botão 🎮 para mostrar/ocultar** os controles a qualquer momento (e **☰** para o menu de pausa). A escolha fica salva. Em **Configurações → Controles de toque** há três modos: *Automático* (liga sozinho em telas de toque), *Sempre ligado* (para testar no computador) e *Desligado*.
+- **HUD compacto no celular:** tarefas, minimapa, lista de moradores e habilidades foram reduzidos e reposicionados para os dedos não cobrirem nada importante (paisagem e retrato). O tutorial também usa o toque.
+- **Reunião e votação no celular deitado:** cartões à esquerda, registro e conversa à direita, com botões de tamanho de dedo.
+- Dica na primeira vez em retrato: *vire o celular na horizontal* para jogar melhor.
+
 ## Novidades da versão 1.3.1
 
 - **Erro "não consegue conectar ao criar sala" na Vercel:** acontecia porque o site estava publicado sem servidor do jogo (a Vercel só hospeda os arquivos). Agora o site **detecta isso ao abrir** e mostra um aviso claro; criar sala/jogar sozinho falha na hora dizendo a causa, em vez de esperar e dizer "não foi possível conectar". A correção de verdade é ligar o site a um servidor: seção 7, passos 2 a 4.
@@ -149,6 +157,8 @@ npm run test:lobby         # lobby em 6 tamanhos de tela
 npm run test:solo-browser  # partida solo inteira (alguns minutos)
 npm run test:minijogos     # joga os 7 minijogos até o fim (mouse e teclado) e confere o tamanho da janela em 7 telas
 npm run test:sem-servidor # site só de arquivos (como a Vercel sem servidor): confere o aviso claro e que criar sala falha na hora
+npm run test:toque         # controles de toque com toque real (CDP): joystick, multitoque, botões, 🎮 liga/desliga, sem sobreposição em 8 telas (precisa do servidor rodando)
+npm run test:toque-reuniao # sino → reunião → suspeita → voto só com toques, em 3 telas de celular (precisa do servidor rodando)
 npm run test:externo       # simula Vercel + servidor separado: site e servidor em portas/origens diferentes, servidor "dormindo" que acorda, CORS (não precisa do servidor rodando)
 ```
 
@@ -211,6 +221,8 @@ https://matinta-game.vercel.app,https://*.vercel.app
 | `ENTER` | Chat (sussurro quando escondido) |
 | `ESC` | Pausa / cancelar |
 
+**No celular/tablet:** joystick flutuante à esquerda + botões à direita (AGIR = `E`, CORRER = `SHIFT`, LANTERNA = `F`, DIÁRIO = `TAB`, CHAT = `ENTER`, FUMO = `R`, CAFÉ = `C`, ✖ = cancelar). **☰** abre a pausa e **🎮** mostra/oculta os controles.
+
 **Moradores:** completam tarefas (minijogos) que enchem a barra coletiva, disputam o **único fumo e o único café** que caem a cada rodada (todos recebem um aviso dizendo perto de onde), escondem-se nas casas à noite (capacidade limitada), deixam oferendas nas portas (protegem a casa uma vez e atordoam a Matinta), examinam rastros e votam nas reuniões.
 **Matinta:** disfarça-se de dia (com tarefas falsas e sabotagem), assobia, escolhe uma casa-alvo, assume forma de ave, apaga lamparinas, cria rastros falsos e captura quem estiver desprotegido.
 **Visão:** é curta de dia **e** de noite — de dia você enxerga bem mais perto do que antes (um círculo ao seu redor; a lanterna `F` alarga um pouco) e de noite menos ainda. O servidor só envia o que está dentro da sua visão, então os bots também enxergam pouco.
@@ -235,7 +247,7 @@ client/            Cliente (Vite + Phaser 3)
     art/           Pixel art procedural (personagens, mapa, objetos, efeitos)
     audio/         Sons e músicas sintetizados (Web Audio)
     network/       Cliente Socket.IO com reconexão automática
-    ui/            Menus, modo solo, créditos, lobby, HUD, reunião, minijogos, resultados
+    ui/            Menus, modo solo, créditos, lobby, HUD, reunião, minijogos, resultados, controles de toque (touch.js)
 server/            Servidor autoritativo (Express + Socket.IO)
   rooms/           Salas, lobby, reconexão, modo solo e manipuladores de eventos
   systems/         Regras: partida, itens, casas, pistas, tarefas, reuniões, Matinta
@@ -274,7 +286,7 @@ render.yaml            Configuração do servidor no Render
 - **O `ENVIAR_PARA_GITHUB.bat` também não foi executado num Windows real**: o mesmo roteiro de comandos do Git foi simulado no Linux contra um repositório de teste (repositório vazio, repositório com README já existente, mesclar e substituir). O repositório `nillira/Matinta_game` não pôde ser consultado daqui.
 - O estado das partidas é mantido em memória (sem banco de dados): reiniciar o servidor encerra as salas.
 - O balanceamento (tempos, cooldowns, quantidade de itens) foi ajustado por simulação e testes, mas só jogando com muita gente é possível refinar; os tempos principais podem ser alterados no lobby e em `shared/constants.js`.
-- **Celular/touch:** os menus, o lobby, as janelas, os créditos e a configuração do modo solo se adaptam a telas pequenas, mas **o jogo em si não tem controles de toque** (movimento e interações são por teclado/mouse). Num tablet/celular dá para navegar e configurar, mas jogar pede teclado.
+- **Celular/touch (v1.4.0):** os controles de toque (joystick, botões e o 🎮 que mostra/oculta) foram testados em Chrome real **com toque emulado** (celulares em 8 tamanhos, paisagem e retrato): movimento, multitoque, botões, 7 minijogos, reunião e voto só com toques. **Não foram testados num aparelho real** (iPhone/Android): a sensação do joystick, o tamanho dos botões na sua mão e o desempenho em celulares mais fracos podem pedir ajustes. Jogue em **paisagem** e, se quiser, ligue a tela cheia em Configurações.
 
 ## 12. Solução de problemas
 

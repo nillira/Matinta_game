@@ -13,10 +13,11 @@ const ok = (c, m) => { if (c) okN++; else { fails.push(m); console.log('  ✘', 
 
 const TITLES = { sequence: 'Acender as lamparinas da praça', basket: 'Buscar mantimentos no mercadinho', wires: 'Consertar a iluminação', crates: 'Organizar objetos no barracão', carry: 'Levar suprimentos ao porto', timing: 'Levar suprimentos ao porto', signs: 'Verificar sinais estranhos no igarapé' };
 const KINDS = Object.keys(TITLES);
+const TOQUE = !!process.env.TOQUE; // TOQUE=1: celular com toque de verdade (sem mouse nem teclado) — só a parte 1
 
 async function openPage(W, H) {
   const page = await browser.newPage();
-  await page.setViewport({ width: W, height: H });
+  await page.setViewport({ width: W, height: H, ...(TOQUE ? { isMobile: true, hasTouch: true } : {}) });
   await page.evaluateOnNewDocument(() => localStorage.setItem('matinta_profile_v1', JSON.stringify({ name: 'T1', appearance: { skin: 1, hair: 1, shirt: 1, hat: 0 }, tutorialDone: true })));
   await page.goto(URL, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__app && window.__app.runMinigame && document.querySelector('.menu'), { timeout: 90000 });
@@ -30,7 +31,7 @@ const launch = (page, kind, extra = {}) => page.evaluate((kind, title, extra) =>
 const res = (page) => page.evaluate(() => window.__r);
 const isOpen = (page) => page.evaluate(() => !!document.querySelector('.modal.mg'));
 const center = async (page, sel, i = 0) => page.evaluate((sel, i) => { const el = document.querySelectorAll(sel)[i]; const b = el.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; }, sel, i);
-const click = async (page, sel, i = 0) => { const c = await center(page, sel, i); await page.mouse.click(c.x, c.y); };
+const click = async (page, sel, i = 0) => { const c = await center(page, sel, i); if (TOQUE) await page.touchscreen.tap(c.x, c.y); else await page.mouse.click(c.x, c.y); };
 
 // grava a ordem em que as lamparinas acendem (3 luzes)
 async function recordSeq(page) {
@@ -79,7 +80,7 @@ const PLAY = {
   },
   async carry(page) {
     const c = await center(page, '.btn.hold');
-    await page.mouse.move(c.x, c.y); await page.mouse.down(); await sleep(1700); await page.mouse.up();
+    if (TOQUE) { const t = await page.touchscreen.touchStart(c.x, c.y); await sleep(1700); await t.end(); } else { await page.mouse.move(c.x, c.y); await page.mouse.down(); await sleep(1700); await page.mouse.up(); }
     return true;
   },
   async timing(page) {
@@ -125,9 +126,9 @@ const KEYS = {
 };
 
 // ================================================================ 1) jogar tudo com o mouse
-console.log('1) jogar cada minijogo com o mouse (1366x768)');
+console.log(TOQUE ? '1) jogar cada minijogo só com toques (celular 844x390)' : '1) jogar cada minijogo com o mouse (1366x768)');
 {
-  const page = await openPage(1366, 768);
+  const page = await openPage(...(TOQUE ? [844, 390] : [1366, 768]));
   for (const kind of KINDS) {
     await launch(page, kind, kind === 'timing' ? { step: 2, steps: 2 } : {});
     await sleep(400);
@@ -158,7 +159,7 @@ console.log('1) jogar cada minijogo com o mouse (1366x768)');
 
 // ================================================================ 2) jogar tudo só com o teclado
 console.log('2) jogar cada minijogo só com o teclado');
-{
+if (!TOQUE) {
   const page = await openPage(1280, 720);
   for (const kind of KINDS) {
     await launch(page, kind);
@@ -175,7 +176,7 @@ console.log('2) jogar cada minijogo só com o teclado');
 // ================================================================ 3) tamanho e posição em várias telas
 console.log('3) tamanho da janela em várias telas');
 const sizes = [[1920, 1080], [1366, 768], [1024, 600], [844, 390], [667, 375], [390, 844], [360, 640]];
-for (const [W, H] of sizes) {
+for (const [W, H] of (TOQUE ? [] : sizes)) {
   const page = await openPage(W, H);
   const rows = [];
   for (const kind of KINDS) {

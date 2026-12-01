@@ -10,6 +10,7 @@ import { ensureCharacter, drawCharacterTo } from '../art/characters.js';
 import { h, clear, $, imgIcon } from '../ui/dom.js';
 import { ICONS } from '../art/props.js';
 import { toast } from '../ui/widgets.js';
+import { touch, fakeKey } from '../ui/touch.js';
 import { audio } from '../audio/AudioManager.js';
 import { profile, saveProfile } from '../state.js';
 
@@ -72,6 +73,8 @@ export class TutorialScene extends Phaser.Scene {
     this.kd = (e) => { if (e.target?.tagName === 'INPUT') return; if (e.repeat) return; this.keys.add(e.code); audio.ensure(); if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault(); this.onKey(e.code); };
     this.ku = (e) => this.keys.delete(e.code);
     window.addEventListener('keydown', this.kd); window.addEventListener('keyup', this.ku);
+    this.tcAdapter = { down: (c) => this.kd(fakeKey(c)), up: (c) => this.ku(fakeKey(c)), menu: null, cancel() {} };
+    touch.attach(this.tcAdapter);
     this.events.once('shutdown', () => this.cleanup());
 
     document.body.classList.add('tutorial');
@@ -87,6 +90,7 @@ export class TutorialScene extends Phaser.Scene {
 
   cleanup() {
     window.removeEventListener('keydown', this.kd); window.removeEventListener('keyup', this.ku);
+    touch.detach(this.tcAdapter);
     document.body.classList.remove('tutorial');
     this.panel?.remove(); this.prompt?.remove(); $('.tut-vote')?.remove(); $('.interior')?.remove();
     this.scale.off('resize', this.fitZoom, this);
@@ -96,15 +100,16 @@ export class TutorialScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ passos
   get steps() {
+    const T = touch.shown; // textos adaptados a quem joga com os botões de toque
     return [
       { title: 'A lenda da Matinta-Pereira', info: true, text: ['Numa vila ribeirinha do interior do Pará, os moradores ouvem um assobio estranho vindo dos telhados e das árvores.', 'Diz a lenda que a Matinta-Pereira é uma ave misteriosa que aparece à noite, assobia e cobra promessas de fumo e café.', 'Desta vez, ela está entre os próprios moradores: um de vocês é a Matinta, disfarçada de gente.'] },
       { title: 'Seu objetivo', info: true, text: ['Moradores: sobrevivam às noites, juntem fumo e café, completem as tarefas da vila, usem as casas como esconderijo e descubram quem é a Matinta votando nas reuniões.', 'A Matinta: passe-se por morador de dia. À noite, assobie, escolha casas e capture quem estiver desprotegido.', 'Vitória dos moradores: expulsar a Matinta, concluir todas as tarefas ou sobreviver à última noite.'] },
       { title: 'Como identificar comportamentos suspeitos', info: true, text: ['Quem some quando o assobio começa? Quem nunca faz tarefas? Quem aparece junto das pistas (pegadas, penas)?', 'Quem acusa os outros sem provas, ou muda de história? A Matinta pode criar rastros falsos e apagar lamparinas.', 'Nunca confie em uma só pista. Compare o que cada um viu e fale na reunião!'] },
-      { title: 'Movimentação — W A S D', text: 'Use W A S D (ou as setas) para andar. Segure SHIFT para correr (a resistência é limitada). Chegue até o círculo dourado.', check: () => this.nearTarget(60), target: () => ({ x: PRACA.x + 150, y: PRACA.y - 60 }) },
-      { title: 'Interagir — tecla E', text: 'A tecla E faz tudo: coletar, entrar em casas, tocar o sino. Vá até o sino da praça e aperte E.', check: () => this.done.has('bell'), target: () => ({ x: BELL.x, y: BELL.y + 30 }), onEnter: () => { this.items = []; } },
-      { title: 'Coletar fumo e café', text: 'Na partida de verdade cai só 1 fumo e 1 café por rodada, e o aviso do dia diz perto de onde — quem chega primeiro leva. Colete o fumo e o café brilhantes (E). Você carrega no máximo 3 itens.', onEnter: () => this.spawnItems(), check: () => this.inv.includes(ITEM.FUMO) && this.inv.includes(ITEM.CAFE) },
-      { title: 'Oferendas na porta', text: 'Siga a seta até a casa marcada. Na porta, aperte R para deixar o fumo (C para café). Uma oferenda protege a casa uma vez — e atordoa a Matinta.', target: () => HOUSES[TUT_HOUSE].door, check: () => this.offered, onEnter: () => { this.houseIcon.setVisible(true).setPosition(HOUSES[TUT_HOUSE].x + 75, HOUSES[TUT_HOUSE].y - 18); } },
-      { title: 'Entrar e sair das casas', text: 'Fique na porta e aperte E para entrar e se esconder. Dentro, você some do mapa. Depois aperte E para sair.', target: () => HOUSES[TUT_HOUSE].door, check: () => this.done.has('entered') && this.inside === null },
+      { title: T ? 'Movimentação — joystick' : 'Movimentação — W A S D', text: T ? 'Arraste o dedo no lado esquerdo da tela (o joystick aparece) para andar. Segure o botão CORRER para correr (a resistência é limitada). Chegue até o círculo dourado.' : 'Use W A S D (ou as setas) para andar. Segure SHIFT para correr (a resistência é limitada). Chegue até o círculo dourado.', check: () => this.nearTarget(60), target: () => ({ x: PRACA.x + 150, y: PRACA.y - 60 }) },
+      { title: T ? 'Interagir — botão AGIR' : 'Interagir — tecla E', text: T ? 'O botão AGIR faz tudo: coletar, entrar em casas, tocar o sino. Vá até o sino da praça e toque em AGIR.' : 'A tecla E faz tudo: coletar, entrar em casas, tocar o sino. Vá até o sino da praça e aperte E.', check: () => this.done.has('bell'), target: () => ({ x: BELL.x, y: BELL.y + 30 }), onEnter: () => { this.items = []; } },
+      { title: 'Coletar fumo e café', text: 'Na partida de verdade cai só 1 fumo e 1 café por rodada, e o aviso do dia diz perto de onde — quem chega primeiro leva. Colete o fumo e o café brilhantes (' + (T ? 'AGIR' : 'E') + '). Você carrega no máximo 3 itens.', onEnter: () => this.spawnItems(), check: () => this.inv.includes(ITEM.FUMO) && this.inv.includes(ITEM.CAFE) },
+      { title: 'Oferendas na porta', text: 'Siga a seta até a casa marcada. Na porta, ' + (T ? 'toque em FUMO para deixar o fumo (CAFÉ para o café)' : 'aperte R para deixar o fumo (C para café)') + '. Uma oferenda protege a casa uma vez — e atordoa a Matinta.', target: () => HOUSES[TUT_HOUSE].door, check: () => this.offered, onEnter: () => { this.houseIcon.setVisible(true).setPosition(HOUSES[TUT_HOUSE].x + 75, HOUSES[TUT_HOUSE].y - 18); } },
+      { title: 'Entrar e sair das casas', text: T ? 'Fique na porta e toque em AGIR para entrar e se esconder. Dentro, você some do mapa. Depois toque em AGIR para sair.' : 'Fique na porta e aperte E para entrar e se esconder. Dentro, você some do mapa. Depois aperte E para sair.', target: () => HOUSES[TUT_HOUSE].door, check: () => this.done.has('entered') && this.inside === null },
       { title: 'Sobreviva ao assobio', text: 'A noite vai cair! Esconda-se na casa antes que a Matinta chegue. Entre na casa com a oferenda e aguarde.', target: () => HOUSES[TUT_HOUSE].door, onEnter: () => this.startNight(), check: () => this.done.has('survived') },
       { title: 'Reuniões e votações', info: true, onEnter: () => this.voteStep(), text: [] }
     ];
@@ -212,7 +217,7 @@ export class TutorialScene extends Phaser.Scene {
       h('div', { class: 'room' }, h('div', { class: 'win' }, h('div', { class: 'sky' }), h('div', { class: 'shadow-bird' }), h('div', { class: 'frame' })), h('div', { class: 'lantern' }), h('div', { class: 'table' }), h('div', { class: 'floor' })),
       h('div', { class: 'in-info' }, h('h2', null, hs.name), h('div', { class: 'in-cap' }, 'Escondidos: 1/3'), h('div', { class: 'people' }, h('div', { class: 'ppl me' }, cv, h('b', null, 'Você'))),
         h('div', { class: 'threat' }, h('span', null, 'Lá fora…'), h('b', { class: 'tl' }, 'Silêncio…')),
-        h('div', { class: 'in-keys' }, h('kbd', null, 'E'), ' Sair da casa')));
+        h('div', { class: 'in-keys' }, h('kbd', null, touch.shown ? 'AGIR' : 'E'), ' Sair da casa')));
     $('#ui').append(el);
     this.interiorEl = el;
   }
@@ -289,6 +294,7 @@ export class TutorialScene extends Phaser.Scene {
       const s = this.steps[this.step];
       const free = s && !s.info && this.inside === null && this.step !== 9;
       const input = free ? { mx: (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0), my: (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0) - (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0), sprint: k.has('ShiftLeft') } : { mx: 0, my: 0, sprint: false };
+      if (free && !input.mx && !input.my) { const t = touch.move(); input.mx = t.mx; input.my = t.my; }
       stepMove(this.me, input, INPUT_DT, {});
     }
     if (this.step >= 0 && this.steps[this.step]?.check?.() && !this._advancing) {
@@ -331,14 +337,17 @@ export class TutorialScene extends Phaser.Scene {
   updatePrompt() {
     let text = '';
     const s = this.steps[this.step];
-    if (this.inside !== null) text = 'E — Sair da casa';
+    const E = touch.shown ? 'AGIR' : 'E', Rk = touch.shown ? 'FUMO' : 'R', Ck = touch.shown ? 'CAFÉ' : 'C';
+    if (this.inside !== null) text = `${E} — Sair da casa`;
     else if (s && !s.info) {
       const it = this.items.find((i) => Math.hypot(i.x - this.me.x, i.y - this.me.y) < ITEM_PICK_RANGE);
       const hs = this.nearHouse();
-      if (it) text = `E — Coletar ${it.type === ITEM.FUMO ? 'fumo' : 'café'}`;
-      else if (hs && this.step >= 6) text = `${this.step >= 7 ? 'E — Entrar e se esconder   ' : ''}${this.inv.includes(ITEM.FUMO) ? 'R — Oferecer fumo   ' : ''}${this.inv.includes(ITEM.CAFE) ? 'C — Oferecer café' : ''}`;
-      else if (this.step >= 4 && Math.hypot(this.me.x - BELL.x, this.me.y - BELL.y) < BELL_RANGE) text = 'E — Tocar o sino';
+      if (it) text = `${E} — Coletar ${it.type === ITEM.FUMO ? 'fumo' : 'café'}`;
+      else if (hs && this.step >= 6) text = `${this.step >= 7 ? `${E} — Entrar e se esconder   ` : ''}${this.inv.includes(ITEM.FUMO) ? `${Rk} — Oferecer fumo   ` : ''}${this.inv.includes(ITEM.CAFE) ? `${Ck} — Oferecer café` : ''}`;
+      else if (this.step >= 4 && Math.hypot(this.me.x - BELL.x, this.me.y - BELL.y) < BELL_RANGE) text = `${E} — Tocar o sino`;
     }
+    const hsN = this.inside === null ? this.nearHouse() : null;
+    touch.update({ e: true, fumo: !!hsN && this.step >= 6 && this.inv.includes(ITEM.FUMO), cafe: !!hsN && this.step >= 6 && this.inv.includes(ITEM.CAFE) });
     if (this._pt !== text) { this._pt = text; this.prompt.textContent = text; this.prompt.style.display = text ? 'block' : 'none'; }
   }
 

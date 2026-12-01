@@ -5,6 +5,7 @@ import { profile, saveProfile } from '../state.js';
 import { SKINS, HAIRS, SHIRTS, HAT_NAMES, drawCharacterTo } from '../art/characters.js';
 import { net } from '../network/socket.js';
 import { getServerUrl, setServerUrl } from '../config.js';
+import { touch } from './touch.js';
 import { MAX_PLAYERS, LIMITS, maxAntagonists } from '@shared/constants.js';
 
 // ---------------------------------------------------------------- perfil (nome + aparência)
@@ -61,6 +62,8 @@ export async function ensureProfile() {
 export function openSettings() {
   const url = h('input', { type: 'text', class: 'text-in', placeholder: 'Ex.: http://192.168.0.10:3000 (vazio = automático)', value: getServerUrl() });
   const fs = h('button', { class: 'btn small', onclick: () => { audio.click(); if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.(); } }, 'Alternar tela cheia');
+  const tmodes = [['auto', 'Automático'], ['on', 'Sempre ligado'], ['off', 'Desligado']];
+  const tbtns = tmodes.map(([m, label]) => h('button', { class: `btn small ${touch.mode === m ? 'primary' : ''}`, onclick: () => { audio.click(); touch.setMode(m); tbtns.forEach((b, i) => b.classList.toggle('primary', tmodes[i][0] === m)); } }, label));
   const body = h('div', { class: 'settings' },
     h('h3', null, 'Áudio'),
     slider('Volume geral', audio.vol.master, (v) => audio.setVolume('master', v)),
@@ -68,6 +71,9 @@ export function openSettings() {
     slider('Efeitos sonoros', audio.vol.sfx, (v) => { audio.setVolume('sfx', v); }),
     h('button', { class: 'btn small', onclick: () => { audio.ensure(); audio.whistle({ big: false }); } }, '🔊 Testar o assobio'),
     h('h3', null, 'Tela'), fs,
+    h('h3', null, 'Controles de toque'),
+    h('p', { class: 'hint' }, 'Joystick e botões na tela para jogar no celular ou tablet. "Automático" liga só em telas de toque. Durante a partida, o botão 🎮 (canto superior esquerdo) mostra ou esconde os controles.'),
+    h('div', { class: 'seg-row' }, ...tbtns),
     h('h3', null, 'Servidor'),
     h('p', { class: 'hint' }, 'Normalmente não precisa mexer. Só altere se o servidor do jogo estiver em outro endereço.'),
     url,
@@ -222,7 +228,7 @@ export class MenuUI {
       h('div', { class: 'menu-bottom' },
         this.who,
         h('div', { class: 'menu-info' },
-          h('div', { class: 'foot' }, 'WASD mover · E interagir · SHIFT correr · F lanterna · TAB inventário'),
+          h('div', { class: 'foot' }, touch.available ? 'Toque: joystick à esquerda · botões à direita · 🎮 mostra/oculta os controles' : 'WASD mover · E interagir · SHIFT correr · F lanterna · TAB inventário'),
           h('button', { class: 'authorship', title: 'Ver os créditos', onclick: () => { audio.ensure(); audio.click(); openCredits('menu'); } }, '✦ Criado e desenvolvido por ', h('b', null, AUTHOR)))));
     this.refreshWho();
     this.root.append(this.menu);
